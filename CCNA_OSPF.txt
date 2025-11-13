@@ -1,0 +1,238 @@
+Ce este OSPF?
+
+1. Protocol de rutare bazat pe stari de legatura (link-state)
+
+2. Utilizeaza conceptul de arii (areas)
+
+3. Scaleaza usor in retele mari comparative cu alte protocoale de rutare
+
+4. Controleaza actualizarile tabelelor de rutare
+
+Componente OSPF
+
+1. Mesaje specific protocolului:
+   * Hello – descoperă și menține vecinii (routerele care rulează OSPF)
+   * Database description (DBD) – compară bazele de date ale routerelor vecine pentru a vedea ce informații lipsesc (Compara doar anumite chestii nu toate informatiile)
+   * Link-state request (LSR) – cere informații lipsă despre anumite rute/linkuri.
+   * Link-state update (LSU) trimite informațiile cerute sau actualizările despre topologie (adică starea linkurilor).
+   * Link-state acknowledgement (LSACK) – confirmă primirea unui mesaj LSU.
+
+2. Structuri de date
+   * Tabela de adiacente – ține evidența vecinilor direcți cu care routerul a stabilit relații OSPF.
+   * Tabela de topologie – conține toate informațiile despre întreaga rețea OSPF (starea linkurilor și rutele cunoscute de toți routerele).
+   * Tabela de rutare – rezultatul final: cele mai bune rute calculate din LSDB, folosite efectiv pentru a trimite pachetele.
+
+
+3. Algoritmul de rutare
+
+Pasii unui protocol link-state
+
+1) Stabilirea adiacentelor cu vecinii
+2) Schimbul de LSA-uri
+3) Construirea tabelei de topologie
+4) Aplicarea algoritmului SPF
+5) Alegerea celor mai bune rute
+
+
+
+
+
+
+Single Area OSPF - Toate routerele apartin aceleiasi arii 
+Multiarea OSPF - Aria 0 se numeste aria de backbone
+		Toate ariile sunt conectate le Area 0
+                Routerele de la margine se numesc Area Border Router (ABR)
+
+
+Mesaje OSPF 
+
+Type1: Hello
+	Stabilirea si mentinerea adiacentelor cu alte routere din procesul OSPF
+	Stabilirea parametrilor dintre 2 vecini
+	Alegerea DR-ului si a BDR-ului
+
+Type 2: Database Description(DBD)
+si Type 3: Link State Request(LSR)
+	DBD contine un LSBD sumarizat, folosit pentru comparatia LSBD-ului local cu cel primit
+	LSR-ul este folosit pentru a cere mai multe detalii despre o anumita intrare in DBD
+
+Type 4: Link-State Update(LSU)
+	Raspunsul cererii unui pachet de tip LSR, cat si pentru a comunica anumite schimbari
+	LSU contine unul sau mai multe Link-state Advertisements (LSA)
+Type 5: Link-state Acknowledgement (LSACK)
+	Mesaj de confirmare
+	Se pot confirma doar mesajele (DBD,LSR,LSU)
+
+
+Procesul OSPF
+
+
+Etapele atingerii convergentei:
+   * Down state
+	Nu primeste pachete de tip Hello
+   * Init State
+	S-au primit pachete Hello cu RouterID urile vecinilor
+   * Two-way State
+	Se alege DR/BDR
+   * ExStart State
+	Se decide cine trimite primul DBD-ul
+	Pentru retele multi-access DR-ul trimite
+   * Exchange State
+	Se trimit mesaje DBD
+   * Loading State
+	Se aplica algoritmul SPF
+   * Full State
+	In acest moment LSDB-ul este sincronizat
+
+Router ID => router cu cel mai mare ID -> designated router
+
+
+
+
+
+Configurari:
+
+Activare ospf:
+
+R1(config)# router ospf 1
+R1(config-router)#router-id 1.1.1.1
+R1(config-router)#network 10.10.1.0 0.0.0.255 area 0
+R1(config-router)#network 10.1.1.4 0.0.0.3 area 0
+R1(config-router)#network 10.1.1.12 0.0.0.3 area 0
+
+SAU
+
+R1(config)#router ospf 1
+R1(config-router)#interface GigabitEthernet 0/0/0
+R1(config-if)#ip ospf 1 area 0
+R1(config-if)#interface GigabitEthernet 0/0/1
+R1(config-if)#ip ospf 1 area 0
+R1(config-if)#interface Loopback 0
+R1(config-if)#ip ospf 1 area 0
+
+Pasivizarea unei interfete:
+
+R1(config)#router ospf 1
+R1(config-router)#passive-interface Loopback 0
+R1(config-router)#end
+R1#
+
+Loopbacks:
+1(config-if)# interface Loopback 0
+R1(config-if)# ip ospf network point-to-point
+
+
+
+Configurarea prioritatii:
+
+(prioritatea se poate folosi in loc de router ID)
+R1(config)#interface GigabitEthernet 0/0/0
+R1(config-if)#ip ospf priority 255
+R1(config-if)#end
+
+R3(config)#interface GigabitEthernet 0/0/0
+R3(config-if)#ip ospf priority 0
+R3(config-if)#end
+
+R1(config)#clear ip ospf process -> dupa ce am pus configurarile noi oprim si repornim procesul ospf pentru a aplica noile reguli
+
+Configurarea costului:
+
+R1(config)#interface g0/0/1
+R1(config-if)#ip ospf cost 15
+R1(config-if)#interface lo0
+R1(config-if)#ip ospf cost 10
+R1(config-if)#end
+
+
+Autentificarea OSPF:
+
+   * Plain text:
+	R1(config)# router ospf 1
+	R1(config-router)#area 0 authentication
+	R1(config-router)#exit
+	R1(config)#interface fa0/0
+	R1(config-if)#ip ospf authentication-key cisco
+   * MD5:
+	R1(config)#router ospf 1
+	R1(config-router)#area 0 authentication message-digest
+	R1(config-router)#exit
+	R1(config)# interface fa0/0
+	R1(config-if)# ip ospf message-digest-key 1 md5 cisco
+R1(config-if)# ip ospf authentication       # enables authentication on an interface
+
+Modificarea Hello si Dead Intervals:
+
+   * Hello Interval:
+	Constanta(config-if)#ip ospf hello-interval seconds
+	Constanta(config-if)#no ip ospf hello-interval
+   * Dead Interval:
+	Constanta(config-if)#ip ospf dead-interval seconds
+	Constanta(config-if)#no ip ospf dead-interval
+
+(Comanda 'no' reseteaza comenzile la valorile default)
+
+Propagarea Rutei Default în OSPF
+
+Constanta(config)# interface lo1
+Constanta(config-if)#ip address 64.100.0.1 255.255.255.255.252
+Constanta(config-if)#exit
+Constanta(config)#ip route 0.0.0.0 0.0.0.0 loopback1
+Constanta(config)#router ospf 1
+Constanta(config-router)#default-information originate
+Constanta(config-router)#end
+
+
+Verificarea configurarii OSPF:
+
+R1# show ip protocols
+
+Verificarea adiacentelor:
+
+R1#show ip ospf neighbor
+
+
+
+
+
+| Comandă                                         | Unde se folosește  | Ce face / Explicație                                                               |
+| ----------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------- |
+| `router ospf 1`                                 | Global config      | Pornește procesul OSPF pe router                                                   |
+| `router-id 1.1.1.1`                             | OSPF router config | Setează Router ID-ul unic pentru OSPF                                              |
+| `network <IP> <wildcard> area <area>`           | OSPF router config | Activează OSPF pe interfețele din rețeaua respectivă și zona specificată           |
+| `interface <name>` + `ip ospf 1 area <area>`    | Interfață          | Activează OSPF direct pe interfață                                                 |
+| `passive-interface <interface>`                 | OSPF router config | Interfața nu mai trimite/primește Hello, dar LSAs sunt propagate                   |
+| `ip ospf network point-to-point`                | Interfață          | Tratează interfața ca mini-link point-to-point (utile pentru loopback sau seriale) |
+| `ip ospf priority <0-255>`                      | Interfață          | Setează șansa routerului de a fi DR/BDR pe segment                                 |
+| `clear ip ospf process`                         | Exec / global      | Repornirea OSPF pentru aplicarea noilor setări (ex. router-id, priority)           |
+| `ip ospf cost <value>`                          | Interfață          | Modifică metricul pentru alegerea rutei preferate                                  |
+| `area <area> authentication`                    | OSPF router config | Activează autentificarea simplă pe întreaga zonă                                   |
+| `ip ospf authentication-key <key>`              | Interfață          | Setează cheia pentru autentificarea simplă pe interfață                            |
+| `area <area> authentication message-digest`     | OSPF router config | Activează autentificarea MD5 pe întreaga zonă                                      |
+| `ip ospf message-digest-key <id> md5 <key>`     | Interfață          | Setează cheia MD5 pe interfață                                                     |
+| `ip ospf authentication`                        | Interfață          | Activează autentificarea OSPF pe interfață (necesar după setarea cheii)            |
+| `ip ospf hello-interval <seconds>`              | Interfață          | Modifică frecvența trimitere Hello                                                 |
+| `ip ospf dead-interval <seconds>`               | Interfață          | Modifică timpul după care un vecin este considerat mort                            |
+| `ip route 0.0.0.0 0.0.0.0 <next-hop/interface>` | Global config      | Creează ruta implicită (default route)                                             |
+| `default-information originate`                 | OSPF router config | Anunță ruta implicită către vecinii OSPF                                           |
+| `show ip protocols`                             | Exec               | Verifică protocoalele active și rețelele OSPF                                      |
+| `show ip ospf neighbor`                         | Exec               | Verifică adiacentele OSPF și starea lor                                            |
+
+
+Structură recomandată de configurare
+
+Activare OSPF: router-id + network sau direct pe interfață
+
+Loopbacks: activate în OSPF, eventual pasivizate și point-to-point
+
+Prioritate și DR/BDR: configurare pe interfețe seriale sau LAN multi-access
+
+Costuri OSPF: pentru influențarea rutei preferate
+
+Autentificare: MD5 recomandat, configurată pe zonă și pe interfețe
+
+Hello / Dead intervals: ajustare pentru linkuri WAN lente
+
+Ruta default: configurare și propagare cu default-information originate
+
+Verificări: show ip ospf neighbor și show ip protocols

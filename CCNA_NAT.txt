@@ -1,0 +1,108 @@
+Caracteristici
+
+Rolurile NAT:
+
+- Conserva adresele IPV4
+- Transforma adresele IP private in adrese IP publice
+	* Adresa private este folosita in LAN
+	* Adresa publica este folosita in Internet
+
+Avantaje NAT
+
+- Pastrarea schemei de adresare in LAN, in cazul modificarii adresarii publice
+- Consistenta pentru schema de adresare private
+- Sporirea securitatii retelei
+
+Dezavantaje NAT
+
+- Performanta scazuta
+- Conectivitatea end-to-end afectata
+- Conexiunile TCP pot fi intrerupte
+- Creste complexitatea tunelarii
+
+Tipuri de adrese
+
+Din perspectiva statiei:
+- Tip inside ( adresa sursa )
+- Tip outside ( adresa destinatiei )
+
+Din perspectiva pachetelor:
+- De tip local ( in reteaua private )
+- De tip global ( in reteaua publica )
+
+
+Tipuri de NAT
+
+NAT static
+- Mapare 1 la 1
+- Alocare statica
+
+NAT dynamic
+
+
+PAT
+- Conserva spatial de adrese
+- Pentru a realiza translatarea, se foloseste nu doar de adresa IP, ci si de porturi
+
+
+Port forwarding
+
+Translateaza portul destinatie de la nivelul 4
+Folosit pentru a accesa servere cu adrese private, unde nu este configurat NAT static
+
+
+Configurare:
+
+NAT Static
+Prahova(config)#ip nat inside source static 192.168.0.11 209.165.200.226
+Prahova(config)#interface fa0/0
+Prahova(config-if)#ip address 192.168.0.1 255.255.255.0
+Prahova(config-if)#ip nat inside
+Prahova(config-if)#interface Serial0/1/0
+Prahova(config-if)#ip address 209.165.200.225 255.255.255.224
+Prahova(config-if)#ip nat outside
+
+NAT Dinamic
+Prahova(config)#ip nat pool example 209.165.200.3 209.165.200.224 netmask 255.255.255.0
+Prahova(config)#access-list 55 permit 192.168.0.0 0.0.0.255
+Prahova(config)#ip nat inside source list 55 pool example
+Prahova(config)#interface fa0/0
+Prahova(config-if)#ip address 192.168.0.1 255.255.255.0
+Prahova(config-if)#ip nat inside
+Prahova(config-if)#interface Serial0/1/0
+Prahova(config-if)#ip address 209.165.200.225 255.255.255.0
+Prahova(config-if)#ip nat outside
+
+PAT
+Prahova(config)#ip nat pool example 209.165.200.226 209.165.200.240 netmask 255.255.255.0
+Prahova(config)#access-list 1 permit 192.168.0.0 0.0.255.255
+Prahova(config)#ip nat inside source list 1 pool example overload
+Prahova(config)#interface fa0/0
+Prahova(config-if)#ip address 192.168.0.1 255.255.255.0
+Prahova(config-if)#ip nat inside
+Prahova(config-if)#interface Serial0/1/0
+Prahova(config-if)#ip address 209.165.200.225 255.255.255.0
+Prahova(config-if)#ip nat outside
+
+
+Port Forwarding
+Prahova(config)#ip nat inside source static tcp 192.168.10.254 80
+209.165.200.225 8080
+Prahova(config)#interface fa0/0
+Prahova(config-if)#ip address 192.168.0.1 255.255.255.0
+Prahova(config-if)#ip nat inside
+Prahova(config-if)#interface Serial0/1/0
+Prahova(config-if)#ip address 209.165.200.225 255.255.255.224
+Prahova(config-if)#ip nat outside
+
+Depanare
+Prahova#show ip nat translations 
+Pro  Inside global     Inside local   Outside local Outside global
+icmp 209.165.200.226:7 192.168.0.11:7 82.76.79.98:7 82.76.79.98:7
+icmp 209.165.200.226:8 192.168.0.11:8 82.76.79.98:8 82.76.79.98:8
+icmp 209.165.200.226:9 192.168.0.11:9 82.76.79.98:9 82.76.79.98 :9
+
+Prahova#show ip nat statistics
+Total translations: 3 (0 static, 3 dynamic, 3 extended)
+Outside Interfaces: Serial0/1/0
+Inside Interfaces: FastEthernet0/0

@@ -1,0 +1,159 @@
+Ce este un ACL?
+
+Access Control List
+   * Serie de comenzi folosite pentru controlul traficului
+   * O serie de reguli care se incheie cu o actiune (permit/deny)
+
+Access Control Entry (ACE) - o regula din ACL
+
+ACE-urile sunt parcurse secvential pana se face match pe una dintre ele
+
+Fiecare ACL are la sfarsit o regula implicita care opreste trecerea oricarui pachet care nu respecta niciuna dintre reguli
+
+
+Cum functioneaza ACL-urile?
+
+Filtrarea se realizeaza la nivelurile Transport si Retea
+   * ACL standard - se foloseste de Adresa IP sursa
+   * ACL extins - se foloseste si de Adresele IP sursa/destinatie, dar poate filtra si pe baza portului si a protocolului folosit
+
+Se aplica pe interfete
+
+
+Exemple de folosire a ACL-urilor
+
+  * Filtrare Trafic bazat pe tip
+  * Oferire prioritate Voce
+  * Un nivel initial de Securitate prin restrictionarea accesului
+  * Limitarea traficului pentru cresterea performantei retelei
+
+
+Filtrarea traficului
+  
+  * Un ACL se aplica pe o interfata
+  * Pe un echipament poate exista cate un ACL pentru:
+	Fiecare interfata
+ 	Fiecare protocol folosit
+	Fiecare directive a pachetelor(in si out)
+
+  * O interfata care foloseste IPv4 si IPv6 poate avea 4 ACL-uri
+
+
+Procesul de filtrare folosind un ACL standard:
+
+1. Router-ul extrage header-ul IPv4 al pachetului
+2. Se parcurg regulile ACL-ului, comparandu-se adresa IP sursa cu cea din regula
+3. Daca se face match pe vreo regula, se aplica actiunea corespunzatoare si restul regulilor raman ne evaluate
+4. In caz ca nu se face match pe nicio regula, pachetul va fi discardata automat din cauza regulei implicite de deny de la sfarsit (proprietatea de whitelist) [deny any]
+
+
+ACL-Standard:
+Exemplu: Acest ACL va permite accesul doar utilizatorilor din rețeaua 192.168.10.0/24 deoarece următoarea regula este cea implicită, adică      “deny any”
+R1(config)#access-list 10 permit 192.168.10.0 0.0.0.255
+
+ACL-Extins:
+Exemplu: Permite accesul traficului inițiat de utilizatori din rețeaua 192.168.10.0/24, și care au portul destinație, portul 80 (HTTP)
+R1(config)# access-list 100 permit tcp 192.168.10.0 0.0.0.255 any eq www
+
+
+ACL-urile unde aplicam?:
+
+ACL Standard:
+	Mai Aproape De Destinatie
+ACL Extins
+	Mai Aproape De Sursa
+
+
+
+ACL pot fi cu Numar:
+	1-99 sau 1300-1999 pentru ACL-uri standard
+	100-199 sau 2000-2699 pentru extinse
+	Nu pot fi sterse reguli din ACL, trebuie sters si reintrodus
+
+Cu Nume
+	Mai usor de retinut
+	Reguli pot fi introduce si sterse usor
+
+
+
+Configurare
+
+Regulile se adauga secvential:
+R1(config)#access-list 50 deny 192.168.0.11
+R1(config)#access-list 50 permit 192.168.0.0 0.0.0.255
+
+Aplicare:
+R1(config)#interface fa0/0
+R1(config-if)#ip access-group 50 out
+
+R1(config)#line vty 0 4
+R1(config-if)#access-class 50 out
+
+ACL extins:
+R1(config)#access-list 103 permit tcp 192.168.0.0 0.0.0.255 any eq 80
+Permite traficul TCP care pleacă din 192.168.0.0/24 și merge către orice destinație, dar doar dacă portul destinație este 80 (HTTP).
+R1(config)#access-list 103 permit tcp 192.168.0.0 0.0.0.255 any eq 443
+→ La fel, dar port destinație 443 (HTTPS).
+
+Aplicare:
+R1(config)#interface fa0/0
+R1(config-if)#ip access-group 103 in
+
+
+Comentarii:
+R1(config)#access-list 50 remark opresc traficul spre stația A
+R1(config)#access-list 50 deny host 192.168.0.11 
+R1(config)#access-list 50 remark permit traficul spre restul LAN-ului
+R1(config)#access-list 50 permit 192.168.0.0 0.0.0.255
+
+Editarea unui ACL:
+
+1. ACL-ul se sterge de pe interfata
+2. Comenzile pentru configurarea regulilor se copiaza din running-config intr-un notepad
+3. Se anuleaza comenzile de pe echipament
+4. Se fac editarile necesare in notepad
+5. Se copiaza noile comenzi din notepad pe echipament
+
+1. Stergere ACL
+R1(config)#interface fa0/0
+R1(config-if)#no ip access-group 10 in
+
+2. Salvezi regulile existente 
+R1#show running-config
+→ copiezi liniile access-list 10 ... în Notepad.
+
+3. Stergi ACL-ul vechi
+
+R1(config)#no access-list 10
+
+4/5. editezi in notepad si re aplici pe echipament apoi pe interfata
+
+
+ACL-uri cu nume:
+R1(config)#ip access-list extended EXAMPLE
+R1(config-ext-nacl)#20 permit ip 192.168.0.0 0.0.0.255 any
+
+Adaugam 2 reguli ce trebuiau puse inainte
+R1(config-ext-nacl)#5 permit icmp host 192.168.0.1 any
+R1(config-ext-nacl)#10 deny icmp any any
+
+Am gresit op regula:
+R1(config-ext-nacl)#no 5
+R1(config-ext-nacl)#5 permit icmp host 192.168.0.11 any
+
+Verificare
+
+R1#show access-lists 
+Extended IP access list EXAMPLE
+	5 permit icmp host 192.168.0.11 any
+	10 deny icmp any any
+	20 permit ip 192.168.0.0 0.0.0.255 any
+
+R1#show ip interface fa0/0
+FastEthernet0/0 is up, line protocol is up (connected)
+Internet address is 192.168.0.1/24
+[...]
+Outgoing access list is not set
+Inbound access list is EXAMPLE
+
+
